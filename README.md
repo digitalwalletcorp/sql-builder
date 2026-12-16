@@ -550,10 +550,42 @@ WHERE
 | ELSE | `/*ELSE*/ ...`	| Included if all preceding `IF` and `ELSEIF` conditions in the block were false. |
 | BEGIN | `/*BEGIN*/ ... /*END*/` | A wrapper block, typically for a `WHERE` clause. The entire block is included only if at least one inner `IF/ELSEIF/ELSE` or `FOR` block is active. This intelligently removes the `WHERE` keyword if no filters apply. |
 | FOR | `/*FOR item:collection*/ ... /*END*/` | Iterates over the `collection` array. For each loop, the current value is available as `item`. Additionally, inside the loop, `_index` (0-based) and `_count` (1-based) are available. If your entity already contains these properties, your values will take priority, meaning `_index` and `_count` properties for `FOR` tag will not work as expected. |
-| Bind Variable | `/*variable*/dummy` | Binds a value from the `entity`. Strings are quoted `'value'`, numbers are rendered as-is `123`. When the value is an array, elements are expanded into a comma-separated list. **A dummy value is required**: a tag without one is treated as a plain SQL comment. Only a single SQL expression is allowed as the dummy value. |
+| Bind Variable | `/*variable*/dummy` | Binds a value from the `entity`. Strings are quoted `'value'`, numbers are rendered as-is `123`. When the value is an array, elements are expanded into a comma-separated list. A dummy value is required. See [Dummy Values and Fixed Values](#-dummy-values-and-fixed-values) for details. |
 | Block Comment | `/* any text */` | A comment that is not a known tag, does not look like a property path (`param`, `obj.param`), or is not followed by a dummy value is left in the generated SQL as-is. |
 | Embedded Variable | `/*EMBED variable*/dummy` | Inserts the value from the `entity` into the SQL **as-is**, without quoting or escaping. Intended for identifiers and clauses that cannot be parameterized. A dummy value is required so that the template remains executable SQL. See [Embedded Variables](#-embedded-variables-embed) for details. |
 | END | `/*END*/` | Marks the end of an `IF`, `BEGIN`, or `FOR` block. |
+
+---
+
+#### 📌 Dummy Values and Fixed Values
+
+**A dummy value is required** after a bind tag.
+A tag without one is treated as a plain SQL comment.
+
+**Only a single token is allowed as the dummy value.**
+**Multiple comma-separated dummy values are not supported.**
+
+A bind tag replaces only the single token that immediately follows it.
+Any other value in the template is a fixed value and stays in the generated SQL, whether it is written before or after the bind tag.
+
+```typescript
+const template = `SELECT * FROM users WHERE region_code IN ('', /*regionCode*/'JP', 'US')`;
+const sql = builder.generateSQL(template, { regionCode: 'CA' });
+console.log(sql);
+
+// SELECT * FROM users WHERE region_code IN ('', 'CA', 'US')
+```
+
+The same applies when the bound value is an array.
+
+| Template | Entity | Generated SQL |
+| --- | --- | --- |
+| `IN ('', /*regionCode*/'JP')` | `{ regionCode: 'CA' }` | `IN ('', 'CA')` |
+| `IN (/*regionCode*/'JP', '')` | `{ regionCode: 'CA' }` | `IN ('CA', '')` |
+| `IN ('', /*regionCodes*/'JP', 'US')` | `{ regionCodes: ['CA', 'SG'] }` | `IN ('', 'CA','SG', 'US')` |
+| `VALUES (/*id*/1, 0)` | `{ id: 10 }` | `VALUES (10, 0)` |
+
+> 💡 In `IN (/*ids*/1, 2, 3)`, only `1` is the dummy value, and `2` and `3` are fixed values. `{ ids: [10, 20] }` renders `IN (10,20, 2, 3)`. If you wrote `2` and `3` as sample values and do not want them in the generated SQL, write `IN (/*ids*/1)`.
 
 ---
 
@@ -607,7 +639,7 @@ const orderBy = SORTABLE[request.sort] ?? SORTABLE.name;   // allow-list
 
 * **A dummy value is required.** It ends at whitespace, a comma `,`, `;`, `(` or `)`, and is always consumed as a single token.
   * A comma `,` acts as a delimiter and remains in the generated SQL. For example, `SELECT /*EMBED columns*/id,name FROM users` with `columns: ['user_id', 'age']` renders `SELECT user_id,age,name FROM users`.
-  * Unlike bind variables (`IN (/*ids*/1, 2)`), embedded dummy values cannot contain commas. The comma acts as a separator, ensuring that any subsequent columns or SQL fragments in the template are not accidentally removed.
+  * Embedded dummy values cannot contain commas. The comma acts as a separator, ensuring that any subsequent columns or SQL fragments in the template are not accidentally removed.
 * In `generateParameterizedSQL`, an embedded variable is expanded immediately and **does not consume a placeholder number**. `$1`, `?`, `:name` and `@name` numbering is unaffected.
 * **Do not use `EMBED` for `IN` clause value lists.** No quotes are added, so `IN (/*EMBED names*/'a')` renders `IN (a)` and the values are treated as identifiers. Use a bind variable — `IN (/*names*/'a')` — which quotes strings and produces placeholders in `generateParameterizedSQL`. For a numeric array both forms happen to render the same SQL with `generateSQL`, but only the bind variable is parameterized.
 

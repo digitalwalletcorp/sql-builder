@@ -1,11 +1,12 @@
 {
   "name": "@digitalwalletcorp/sql-builder",
-  "version": "3.0.2",
+  "version": "3.1.0",
   "description": "This is a library for building SQL",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
+    "tsc": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
     "yarn:dedupe": "npx yarn-deduplicate --strategy highest yarn.lock",
@@ -28,7 +29,7 @@
     "S2Dao",
     "Doma"
   ],
-  "author": "satoshi kotaki",
+  "author": "Digital Wallet Corporation",
   "license": "MIT",
   "repository": {
     "type": "git",

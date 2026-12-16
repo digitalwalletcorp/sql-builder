@@ -152,11 +152,10 @@ export class SQLBuilder {
 
   // 文字列リテラル: シングルクォートで始まり、シングルクォートで終わる
   // ただし、内部にエスケープされたシングルクォートがある場合は除外
-  private STRING_LITERAL_LIST_PATTERN = /^'([^']|'')*'(?:\s*,\s*'([^']|'')*')*/;
+  private STRING_LITERAL_PATTERN = /^'([^']|'')*'/;
 
   // 数値・真偽値リテラル: 数字、先頭の符号、ドット、真偽値
-  // それぞれがカンマで区切られる場合も許容
-  private LITERAL_LIST_PATTERN = /^(?:-?[0-9.]+|true|false)(?:\s*,\s*(?:-?[0-9.]+|true|false))*/i;
+  private LITERAL_PATTERN = /^(?:-?[0-9.]+|true|false)/i;
 
   // その他境界
   private BOUNDARY_PATTERN = /^[^ \t\n\r;,()]+/;
@@ -879,11 +878,11 @@ export class SQLBuilder {
     let match: RegExpMatchArray | null;
 
     if (
-      (match = remaining.match(this.STRING_LITERAL_LIST_PATTERN))
+      (match = remaining.match(this.STRING_LITERAL_PATTERN))
       ||
       (match = remaining.match(this.PGSQL_ARRAY_CAST_PATTERN))
       ||
-      (match = remaining.match(this.LITERAL_LIST_PATTERN))
+      (match = remaining.match(this.LITERAL_PATTERN))
     ) {
       return tagContext.endIndex + match[0].length;
     }

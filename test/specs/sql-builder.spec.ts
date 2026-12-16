@@ -690,6 +690,214 @@ describe('@/sql-builder.ts', () => {
         `));
       });
 
+      it('generateSQL.syntax.dummy_params.007', () => {
+        // 先頭に固定値があり、単一値をバインドする
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCode*/'JP')
+            AND status IN (0, /*status*/1)
+        `;
+        const entity = {
+          regionCode: 'CA',
+          status: 5
+        };
+
+        const sql = builder.generateSQL(template, entity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', 'CA')
+            AND status IN (0, 5)
+        `));
+      });
+      it('generateSQL.syntax.dummy_params.008', () => {
+        // 末尾に固定値があり、単一値をバインドする
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN (/*regionCode*/'JP', '')
+            AND status IN (/*status*/1, 9)
+        `;
+        const entity = {
+          regionCode: 'CA',
+          status: 5
+        };
+
+        const sql = builder.generateSQL(template, entity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('CA', '')
+            AND status IN (5, 9)
+        `));
+      });
+      it('generateSQL.syntax.dummy_params.009', () => {
+        // 先頭と末尾に固定値があり、単一値をバインドする
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCode*/'JP', 'US')
+            AND status IN (0, /*status*/1, 9)
+        `;
+        const entity = {
+          regionCode: 'CA',
+          status: 5
+        };
+
+        const sql = builder.generateSQL(template, entity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', 'CA', 'US')
+            AND status IN (0, 5, 9)
+        `));
+      });
+      it('generateSQL.syntax.dummy_params.010', () => {
+        // 先頭に固定値があり、配列をバインドする
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCodes*/'JP')
+            AND status IN (0, /*statuses*/1)
+        `;
+        const entity = {
+          regionCodes: ['CA', 'SG'],
+          statuses: [5, 6]
+        };
+
+        const sql = builder.generateSQL(template, entity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', 'CA','SG')
+            AND status IN (0, 5,6)
+        `));
+      });
+      it('generateSQL.syntax.dummy_params.011', () => {
+        // 末尾に固定値があり、配列をバインドする
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN (/*regionCodes*/'JP', '')
+            AND status IN (/*statuses*/1, 9)
+        `;
+        const entity = {
+          regionCodes: ['CA', 'SG'],
+          statuses: [5, 6]
+        };
+
+        const sql = builder.generateSQL(template, entity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('CA','SG', '')
+            AND status IN (5,6, 9)
+        `));
+      });
+      it('generateSQL.syntax.dummy_params.012', () => {
+        // 先頭と末尾に固定値があり、配列をバインドする
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCodes*/'JP', 'US')
+            AND status IN (0, /*statuses*/1, 9)
+        `;
+        const entity = {
+          regionCodes: ['CA', 'SG'],
+          statuses: [5, 6]
+        };
+
+        const sql = builder.generateSQL(template, entity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', 'CA','SG', 'US')
+            AND status IN (0, 5,6, 9)
+        `));
+      });
+      it('generateSQL.syntax.dummy_params.013', () => {
+        // 固定値の間に、単一値と配列のバインドが並ぶ
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCode*/'JP', /*regionCodes*/'CA', 'US')
+        `;
+        const entity = {
+          regionCode: 'JP',
+          regionCodes: ['CA', 'SG']
+        };
+
+        const sql = builder.generateSQL(template, entity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', 'JP', 'CA','SG', 'US')
+        `));
+      });
+      it('generateSQL.syntax.dummy_params.014', () => {
+        // カンマの前後に空白がなくても、ダミー値は直後のリテラル1つだけになる
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN (/*regionCode*/'JP','')
+            AND status IN (/*status*/1,9)
+            AND verified IN (/*verified*/true,false)
+        `;
+        const entity = {
+          regionCode: 'CA',
+          status: 5,
+          verified: false
+        };
+
+        const sql = builder.generateSQL(template, entity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('CA','')
+            AND status IN (5,9)
+            AND verified IN (FALSE,false)
+        `));
+      });
+      it('generateSQL.syntax.dummy_params.015', () => {
+        // ダミー値の文字列リテラルの中にカンマやエスケープしたクォートがある
+        const template = `
+          SELECT * FROM users
+          WHERE
+            name IN (/*name1*/'a,b', 'c')
+            AND name IN (/*name2*/'it''s', 'd')
+        `;
+        const entity = {
+          name1: 'x',
+          name2: 'y'
+        };
+
+        const sql = builder.generateSQL(template, entity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            name IN ('x', 'c')
+            AND name IN ('y', 'd')
+        `));
+      });
+      it('generateSQL.syntax.dummy_params.016', () => {
+        // IN句以外でも、バインドタグの後ろに書いた固定値は残る
+        const template = `
+          INSERT INTO users (id, status, name, memo) VALUES (/*id*/1, 0, /*name*/'a', 'fixed');
+          SELECT COALESCE(/*value*/'a', 'default') AS value;
+        `;
+        const entity = {
+          id: 10,
+          name: 'x',
+          value: null
+        };
+
+        const sql = builder.generateSQL(template, entity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          INSERT INTO users (id, status, name, memo) VALUES (10, 0, 'x', 'fixed');
+          SELECT COALESCE(NULL, 'default') AS value;
+        `));
+      });
       it('generateSQL.syntax.101', () => {
         // 条件の後にバインドパラメータなし
         const template = `
@@ -3156,7 +3364,7 @@ describe('@/sql-builder.ts', () => {
               *
             FROM activity
             WHERE
-              status IN (/*EMBED statuses*/1,2)
+              status IN (/*EMBED statuses*/1)
           `;
           const bindEntity = { statuses: [1, 2, 3] };
           const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
@@ -3448,6 +3656,234 @@ describe('@/sql-builder.ts', () => {
           `));
           expect(bindParams).toEqual({ userId: 12345 });
         });
+      });
+    });
+
+    describe('Dummy Value Test Cases', () => {
+      it('generateParameterizedSQL.dummy_params.postgresql.001', () => {
+        // [postgresql] 先頭と末尾に固定値があり、単一値をバインドする
+        const builder = new SQLBuilder('postgres');
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCode*/'JP', 'US')
+            AND status IN (0, /*status*/1, 9)
+        `;
+        const bindEntity = {
+          regionCode: 'CA',
+          status: 5
+        };
+        const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', $1, 'US')
+            AND status IN (0, $2, 9)
+        `));
+        expect(bindParams).toEqual(['CA', 5]);
+      });
+      it('generateParameterizedSQL.dummy_params.postgresql.002', () => {
+        // [postgresql] 先頭と末尾に固定値があり、配列をバインドする
+        const builder = new SQLBuilder('postgres');
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCodes*/'JP', 'US')
+            AND status IN (0, /*statuses*/1, 9)
+        `;
+        const bindEntity = {
+          regionCodes: ['CA', 'SG'],
+          statuses: [5, 6]
+        };
+        const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', $1,$2, 'US')
+            AND status IN (0, $3,$4, 9)
+        `));
+        expect(bindParams).toEqual(['CA', 'SG', 5, 6]);
+      });
+      it('generateParameterizedSQL.dummy_params.mysql.001', () => {
+        // [mysql] 先頭と末尾に固定値があり、単一値をバインドする
+        const builder = new SQLBuilder('mysql');
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCode*/'JP', 'US')
+            AND status IN (0, /*status*/1, 9)
+        `;
+        const bindEntity = {
+          regionCode: 'CA',
+          status: 5
+        };
+        const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', ?, 'US')
+            AND status IN (0, ?, 9)
+        `));
+        expect(bindParams).toEqual(['CA', 5]);
+      });
+      it('generateParameterizedSQL.dummy_params.mysql.002', () => {
+        // [mysql] 先頭と末尾に固定値があり、配列をバインドする
+        const builder = new SQLBuilder('mysql');
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCodes*/'JP', 'US')
+            AND status IN (0, /*statuses*/1, 9)
+        `;
+        const bindEntity = {
+          regionCodes: ['CA', 'SG'],
+          statuses: [5, 6]
+        };
+        const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', ?,?, 'US')
+            AND status IN (0, ?,?, 9)
+        `));
+        expect(bindParams).toEqual(['CA', 'SG', 5, 6]);
+      });
+      it('generateParameterizedSQL.dummy_params.oracle.001', () => {
+        // [oracle] 先頭と末尾に固定値があり、単一値をバインドする
+        const builder = new SQLBuilder('oracle');
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCode*/'JP', 'US')
+            AND status IN (0, /*status*/1, 9)
+        `;
+        const bindEntity = {
+          regionCode: 'CA',
+          status: 5
+        };
+        const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', :regionCode, 'US')
+            AND status IN (0, :status, 9)
+        `));
+        expect(bindParams).toEqual({
+          regionCode: 'CA',
+          status: 5
+        });
+      });
+      it('generateParameterizedSQL.dummy_params.oracle.002', () => {
+        // [oracle] 先頭と末尾に固定値があり、配列をバインドする
+        const builder = new SQLBuilder('oracle');
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCodes*/'JP', 'US')
+            AND status IN (0, /*statuses*/1, 9)
+        `;
+        const bindEntity = {
+          regionCodes: ['CA', 'SG'],
+          statuses: [5, 6]
+        };
+        const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', :regionCodes_0,:regionCodes_1, 'US')
+            AND status IN (0, :statuses_0,:statuses_1, 9)
+        `));
+        expect(bindParams).toEqual({
+          regionCodes_0: 'CA',
+          regionCodes_1: 'SG',
+          statuses_0: 5,
+          statuses_1: 6
+        });
+      });
+      it('generateParameterizedSQL.dummy_params.mssql.001', () => {
+        // [mssql] 先頭と末尾に固定値があり、単一値をバインドする
+        const builder = new SQLBuilder('mssql');
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCode*/'JP', 'US')
+            AND status IN (0, /*status*/1, 9)
+        `;
+        const bindEntity = {
+          regionCode: 'CA',
+          status: 5
+        };
+        const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', @regionCode, 'US')
+            AND status IN (0, @status, 9)
+        `));
+        expect(bindParams).toEqual({
+          regionCode: 'CA',
+          status: 5
+        });
+      });
+      it('generateParameterizedSQL.dummy_params.mssql.002', () => {
+        // [mssql] 先頭と末尾に固定値があり、配列をバインドする
+        const builder = new SQLBuilder('mssql');
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', /*regionCodes*/'JP', 'US')
+            AND status IN (0, /*statuses*/1, 9)
+        `;
+        const bindEntity = {
+          regionCodes: ['CA', 'SG'],
+          statuses: [5, 6]
+        };
+        const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN ('', @regionCodes_0,@regionCodes_1, 'US')
+            AND status IN (0, @statuses_0,@statuses_1, 9)
+        `));
+        expect(bindParams).toEqual({
+          regionCodes_0: 'CA',
+          regionCodes_1: 'SG',
+          statuses_0: 5,
+          statuses_1: 6
+        });
+      });
+      it('generateParameterizedSQL.dummy_params.mssql.003', () => {
+        // [mssql] 末尾に固定値があり、カンマの前後に空白がない
+        const builder = new SQLBuilder('mssql');
+        const template = `
+          SELECT * FROM users
+          WHERE
+            region_code IN (/*regionCode*/'JP','')
+        `;
+        const bindEntity = { regionCode: 'CA' };
+        const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          SELECT * FROM users
+          WHERE
+            region_code IN (@regionCode,'')
+        `));
+        expect(bindParams).toEqual({ regionCode: 'CA' });
+      });
+      it('generateParameterizedSQL.dummy_params.postgresql.003', () => {
+        // [postgresql] IN句以外でも、バインドタグの後ろに書いた固定値は残る
+        const builder = new SQLBuilder('postgres');
+        const template = `
+          INSERT INTO users (id, status, name, memo) VALUES (/*id*/1, 0, /*name*/'a', 'fixed')
+        `;
+        const bindEntity = {
+          id: 10,
+          name: 'x'
+        };
+        const [sql, bindParams] = builder.generateParameterizedSQL(template, bindEntity);
+        expect(formatSQL(sql)).toBe(formatSQL(`
+          INSERT INTO users (id, status, name, memo) VALUES ($1, 0, $2, 'fixed')
+        `));
+        expect(bindParams).toEqual([10, 'x']);
       });
     });
 
